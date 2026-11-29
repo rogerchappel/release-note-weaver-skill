@@ -315,11 +315,12 @@ test('collects Git commits only when the operand is the worktree root', (t) => {
   assert.match(evidence.commits[0], /repository evidence/u);
 });
 
-test('treats timed-out Git evidence as unavailable', (t) => {
+test('terminates timed-out Git subprocesses and treats evidence as unavailable', async (t) => {
   const repoPath = makeGitRepository('release note weaver timeout ');
   const wrapperDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'release note weaver git wrapper '));
   const gitPath = path.join(wrapperDirectory, 'git');
-  fs.writeFileSync(gitPath, '#!/bin/sh\nsleep 5\n');
+  const pidFile = path.join(wrapperDirectory, 'sleep.pid');
+  fs.writeFileSync(gitPath, `#!/bin/sh\nsleep 5 &\necho $! > "${pidFile}"\nwait\n`);
   fs.chmodSync(gitPath, 0o755);
   t.after(() => {
     fs.rmSync(repoPath, { recursive: true, force: true });
@@ -335,6 +336,21 @@ test('treats timed-out Git evidence as unavailable', (t) => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(Date.now() - started < 7000);
+  assert.ok(fs.existsSync(pidFile), 'the mock Git command should have started its child');
+  const childPid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+  assert.ok(Number.isInteger(childPid) && childPid > 0);
+  const deadline = Date.now() + 1000;
+  let childRunning = true;
+  while (childRunning && Date.now() < deadline) {
+    try {
+      process.kill(childPid, 0);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    } catch (error) {
+      if (error.code === 'ESRCH') childRunning = false;
+      else throw error;
+    }
+  }
+  assert.equal(childRunning, false, 'timed-out Git child should be terminated');
   const evidence = JSON.parse(result.stdout);
   assert.equal(evidence.gitEvidenceAvailable, false);
   assert.deepEqual(evidence.commits, []);
