@@ -202,6 +202,19 @@ test('collects completed and open tasks from every supported Markdown list marke
   }
 });
 
+test('warns when malformed checklist entries are omitted from task evidence', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'release note weaver malformed tasks '));
+  fs.mkdirSync(path.join(directory, 'docs'));
+  fs.writeFileSync(path.join(directory, 'docs/TASKS.md'), '- [x]\n- [ ] \n- [x] Valid task\n');
+  fs.writeFileSync(path.join(directory, 'docs/VERIFY.md'), 'npm test\n');
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+  const result = weaveReleaseNote(directory, { includeGit: false });
+  assert.deepEqual(result.evidence.completedTasks, ['Valid task']);
+  assert.ok(result.warnings.includes('Malformed task checklist entries in docs/TASKS.md were omitted from task evidence.'));
+  assert.match(result.markdown, /Malformed task checklist entries in docs\/TASKS\.md were omitted/u);
+});
+
 test('renders warnings when evidence is missing', () => {
   const result = weaveReleaseNote('fixtures/empty-repo', { includeGit: false });
   assert.ok(result.warnings.includes('Missing completed task evidence in docs/TASKS.md.'));
