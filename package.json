@@ -8,10 +8,11 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node scripts/check-package.js",
+    "check": "node scripts/check-package.js && npm run check:engine-boundary",
     "smoke": "node bin/release-note-weaver.js fixtures/sample-repo --no-git",
     "package:smoke": "node scripts/package-smoke.js",
-    "release:check": "npm run check && npm test && npm run smoke && npm run package:smoke"
+    "release:check": "npm run check && npm test && npm run smoke && npm run package:smoke",
+    "check:engine-boundary": "node scripts/check-node-engine-boundary.js"
   },
   "keywords": [
     "agent-skill",
