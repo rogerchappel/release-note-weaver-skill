@@ -24,3 +24,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Run release checks
         run: npm run release:check
+      - name: Check Node engine upper-bound declaration
+        if: matrix.node-version == 24
+        run: node scripts/check-node-engine-boundary.js
