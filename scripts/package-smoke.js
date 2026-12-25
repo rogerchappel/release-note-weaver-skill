@@ -33,6 +33,11 @@ if (version !== pkg.version) {
   throw new Error(`CLI version ${version} does not match package version ${pkg.version}`);
 }
 
+const structured = spawnSync('node', ['bin/release-note-weaver.js', 'fixtures/sample-repo', '--no-git'], { encoding: 'utf8' });
+if (structured.status !== 0 || structured.stderr !== '' || !structured.stdout.startsWith('# Release Candidate Notes')) {
+  throw new Error('CLI structured Markdown output contract failed');
+}
+
 const invalid = spawnSync('node', ['bin/release-note-weaver.js', '--unknown'], { encoding: 'utf8' });
 if (invalid.status !== 2 || invalid.stdout !== '' || !invalid.stderr.includes('Unknown option: --unknown')) {
   throw new Error('CLI does not reject unknown options with a usage error');
